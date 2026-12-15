@@ -30,6 +30,10 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
     private var lastEvent = "no touch yet"
     private val pointers = HashMap<Int, FloatArray>()
     private var released = false
+    private var pipeline: AaVideoPipeline? = null
+    private var fps = 0f
+    private var fpsWindowStart = 0L
+    private var fpsWindowFrames = 0L
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val frame = object : Runnable {
@@ -48,6 +52,11 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
             dpi = container.dpi
             mapper.setSize(width, height)
             handler.removeCallbacks(frame)
+            pipeline?.release()
+            // The surface can have one producer: the codec path or Canvas, chosen once per surface.
+            pipeline = if (USE_CODEC) surface?.let { AaVideoPipeline.create(it, width, height) } else null
+            fpsWindowStart = SystemClock.uptimeMillis()
+            fpsWindowFrames = pipeline?.renderedFrames ?: 0L
             handler.post(frame)
         }
     }
@@ -55,6 +64,8 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         handler.post {
             handler.removeCallbacks(frame)
+            pipeline?.release()
+            pipeline = null
             surface = null
         }
     }
@@ -118,6 +129,17 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
     }
 
     private fun draw() {
+        val p = pipeline
+        if (p != null) {
+            p.frame(::paintFrame)
+            val now = SystemClock.uptimeMillis()
+            if (now - fpsWindowStart >= 1000) {
+                fps = (p.renderedFrames - fpsWindowFrames) * 1000f / (now - fpsWindowStart)
+                fpsWindowStart = now
+                fpsWindowFrames = p.renderedFrames
+            }
+            return
+        }
         val s = surface?.takeIf { it.isValid } ?: return
         val canvas: Canvas = try {
             s.lockCanvas(null)
@@ -125,6 +147,14 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
             return
         }
         try {
+            paintFrame(canvas)
+        } finally {
+            s.unlockCanvasAndPost(canvas)
+        }
+    }
+
+    private fun paintFrame(canvas: Canvas) {
+        run {
             canvas.drawColor(Color.rgb(16, 24, 40))
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1f
@@ -140,6 +170,11 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
                 canvas.drawLine(0f, gy, width.toFloat(), gy, paint)
                 gy += step
             }
+            // A moving bar makes dropped or late frames visible.
+            paint.color = Color.argb(160, 0, 200, 255)
+            val sweep = (SystemClock.uptimeMillis() / 4 % width.coerceAtLeast(1)).toFloat()
+            canvas.drawRect(sweep, height - 24f, sweep + 24f, height.toFloat(), paint.apply { style = Paint.Style.FILL })
+            paint.style = Paint.Style.STROKE
             paint.strokeWidth = 4f
             visible?.let {
                 paint.color = Color.GREEN
@@ -159,6 +194,8 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
             canvas.drawText("visible ${visible?.flattenToString() ?: "-"}", 24f, 80f + 2 * line, paint)
             canvas.drawText("stable ${stable?.flattenToString() ?: "-"}", 24f, 80f + 3 * line, paint)
             canvas.drawText(lastEvent, 24f, 80f + 4 * line, paint)
+            val mode = if (pipeline != null) "H.264 -> MediaCodec -> car surface, %.0f fps".format(fps) else "canvas"
+            canvas.drawText(mode, 24f, 80f + 5 * line, paint)
 
             paint.color = Color.argb(200, 255, 80, 80)
             for ((id, p) in pointers) {
@@ -169,12 +206,12 @@ class AaSurfaceRenderer : SurfaceCallback, PointerSink {
                 canvas.drawText("$id", cx - paint.textSize / 4f, cy + paint.textSize / 3f, paint)
                 paint.color = Color.argb(200, 255, 80, 80)
             }
-        } finally {
-            s.unlockCanvasAndPost(canvas)
         }
     }
 
     private companion object {
         const val FRAME_MS = 33L
+        // Flip to false to compare against drawing straight onto the car surface.
+        const val USE_CODEC = true
     }
 }
