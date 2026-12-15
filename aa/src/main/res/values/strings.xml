@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aa_app_name">DiPlay AA</string>
+    <string name="aa_exit">Exit</string>
+    <string name="aa_phone_hint">DiPlay AA test. Open Android Auto (or the Desktop Head Unit) and pick DiPlay AA from the navigation apps.</string>
+</resources>

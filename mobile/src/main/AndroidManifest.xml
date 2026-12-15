@@ -38,7 +38,8 @@
         </receiver>
 
         <service android:name="com.shilapi.xcertplay.shared.MyCarAppService" tools:node="remove" />
-        <meta-data android:name="androidx.car.app.minCarApiLevel" tools:node="remove" />
+        <!-- The Android Auto screen of the :aa module needs car API level 2 (surface access, pan). -->
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" tools:replace="android:value" />
     </application>
 
 </manifest>
