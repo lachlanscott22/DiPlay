@@ -5932,7 +5932,9 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun scheduleDisplaySize(width: Int, height: Int) {
         if (width <= 0 || height <= 0 || shuttingDown.get()) return
-        val size = DisplaySize(width, height)
+        // An external screen (Android Auto) fixes the size CarPlay is asked for.
+        val (sizeWidth, sizeHeight) = ExternalDisplayBridge.displaySize(width, height)
+        val size = DisplaySize(sizeWidth, sizeHeight)
         if (size == pendingDisplaySize) return
         mainHandler.removeCallbacks(applyDisplaySize)
         if (size == activeDisplaySize && !displayLayoutChanged()) {
@@ -6743,7 +6745,13 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun attachSurface(surface: Surface) {
-        sink?.setSurface(SCREEN_TYPE_MAIN, surface)
+        ExternalDisplayBridge.hostReattach = { mainHandler.post { currentSurface?.let(::attachSurface) } }
+        ExternalDisplayBridge.hostResize = {
+            mainHandler.post { videoView?.let { scheduleDisplaySize(it.width, it.height) } }
+        }
+        // While an external screen shows CarPlay, this window's surface must not take the video back.
+        val target = ExternalDisplayBridge.surfaceFor(surface)
+        sink?.setSurface(SCREEN_TYPE_MAIN, target)
         if (AirPlayPersistence.loadClusterMapEnabled(this)) {
             if (clusterOutputReady() && !playerMode()) clusterSurface?.let { sink?.setSurface(SCREEN_TYPE_ALT, it) }
         } else {

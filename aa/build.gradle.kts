@@ -1,10 +1,10 @@
 plugins {
-    alias(libs.plugins.android.application)
+    id("com.android.library")
 }
 
-// Android Auto (Car App Library, navigation category) front end for DiPlay.
-// Stage 1: a test app that draws a pattern on the car surface and shows the touch
-// events the car sends. Later stages route the CarPlay video into the same surface.
+// Android Auto (Car App Library, navigation category) front end for DiPlay. It draws on the car
+// surface: a test pattern until a CarPlay session runs, then the CarPlay video, with the car's
+// taps, drags and pinch sent back to the iPhone through ExternalDisplayBridge in :common.
 android {
     namespace = "com.shilapi.xcertplay.aa"
     compileSdk {
@@ -12,11 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.shihab.diplay.aatest"
         minSdk = 24
-        targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-aa-test"
     }
 
     compileOptions {
@@ -30,6 +26,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":common"))
     implementation(libs.androidx.app)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
