@@ -13,6 +13,9 @@ import com.shilapi.xcertplay.airplay.AirPlayContact
  * reports its size ([setTargetSize]) first and the host then starts CarPlay at that size.
  */
 object ExternalDisplayBridge {
+    /** The main screen's stream type: CarPlayHostActivity.SCREEN_TYPE_MAIN, whose companion is private. */
+    private const val MAIN_SCREEN_TYPE = 110
+
     @Volatile private var target: Pair<Int, Int>? = null
     @Volatile private var attached: Surface? = null
 
@@ -49,7 +52,7 @@ object ExternalDisplayBridge {
     fun attach(surface: Surface): Boolean {
         attached = surface
         val snapshot = CarPlayBackgroundSession.snapshot() ?: return false
-        snapshot.sink.setSurface(CarPlayHostActivity.SCREEN_TYPE_MAIN, surface)
+        snapshot.sink.setSurface(MAIN_SCREEN_TYPE, surface)
         return true
     }
 
